@@ -1,0 +1,38 @@
+#!/bin/bash
+set -x
+dnf install -y nginx
+cat > /usr/local/bin/pull.sh <<'PULL'
+${puller}
+PULL
+chmod +x /usr/local/bin/pull.sh
+
+cat > /etc/nginx/nginx.conf <<'NGINX'
+events {}
+http {
+  include /etc/nginx/mime.types;
+  server {
+    listen 80 default_server;
+    root /var/www/frontend;
+    index index.html;
+    location /api/ { proxy_pass http://${app_ip}:8080; proxy_connect_timeout 5s; }
+  }
+}
+NGINX
+
+cat > /etc/systemd/system/pull.service <<'UNIT'
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pull.sh
+UNIT
+cat > /etc/systemd/system/pull.timer <<'UNIT'
+[Timer]
+OnBootSec=5
+OnUnitActiveSec=60
+[Install]
+WantedBy=timers.target
+UNIT
+
+systemctl daemon-reload
+/usr/local/bin/pull.sh
+systemctl enable --now nginx
+systemctl enable --now pull.timer

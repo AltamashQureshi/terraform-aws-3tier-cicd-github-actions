@@ -1,0 +1,75 @@
+openapi: 3.0.3
+info:
+  title: Notes API (3-tier app)
+  version: 1.0.0
+  description: nginx (web) proxies /api to a Python service (app) backed by RDS MariaDB.
+servers:
+  - url: http://{webIp}
+    variables:
+      webIp: { default: 203.0.113.10 }
+paths:
+  /api/health:
+    get:
+      summary: Health check including database
+      responses:
+        "200":
+          description: Healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, example: ok }
+                  db: { type: string, example: up }
+        "500": { $ref: "#/components/responses/Error" }
+  /api/notes:
+    get:
+      summary: List latest 20 notes
+      responses:
+        "200":
+          description: Notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Note" }
+        "500": { $ref: "#/components/responses/Error" }
+    post:
+      summary: Create a note
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [text]
+              properties:
+                text: { type: string, maxLength: 255 }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: true }
+        "400": { $ref: "#/components/responses/Error" }
+        "500": { $ref: "#/components/responses/Error" }
+components:
+  schemas:
+    Note:
+      type: object
+      properties:
+        id: { type: integer }
+        text: { type: string }
+        created: { type: string, example: "2026-11-24 10:15:00" }
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }

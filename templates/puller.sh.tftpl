@@ -1,0 +1,17 @@
+#!/bin/bash
+# Pull-based deployment: fetch release zip from S3 if its ETag changed, swap atomically, run post hook.
+set -e
+export AWS_DEFAULT_REGION=${region}
+BUCKET=${bucket}; PREFIX=${prefix}; DEST=${dest}
+STATE=/var/lib/release-$PREFIX
+ETAG=$(aws s3api head-object --bucket $BUCKET --key $PREFIX/release.zip --query ETag --output text)
+if [ "$ETAG" = "$(cat $STATE 2>/dev/null)" ]; then exit 0; fi
+aws s3 cp s3://$BUCKET/$PREFIX/release.zip /tmp/$PREFIX.zip
+rm -rf $DEST.new && mkdir -p $DEST.new
+python3 -m zipfile -e /tmp/$PREFIX.zip $DEST.new
+rm -rf $DEST.old
+if [ -d $DEST ]; then mv $DEST $DEST.old; fi
+mv $DEST.new $DEST
+echo "$ETAG" > $STATE
+${post_cmd}
+echo "deployed $PREFIX $ETAG"

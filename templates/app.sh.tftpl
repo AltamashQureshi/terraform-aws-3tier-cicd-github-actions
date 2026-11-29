@@ -1,0 +1,37 @@
+#!/bin/bash
+set -x
+cat > /usr/local/bin/pull.sh <<'PULL'
+${puller}
+PULL
+chmod +x /usr/local/bin/pull.sh
+
+cat > /etc/systemd/system/app.service <<'UNIT'
+[Unit]
+Description=Notes API (app tier)
+After=network.target
+[Service]
+EnvironmentFile=/etc/app.env
+ExecStart=/usr/bin/python3 /opt/app/server.py
+Restart=always
+[Install]
+WantedBy=multi-user.target
+UNIT
+
+cat > /etc/systemd/system/pull.service <<'UNIT'
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/pull.sh
+UNIT
+cat > /etc/systemd/system/pull.timer <<'UNIT'
+[Timer]
+OnBootSec=5
+OnUnitActiveSec=60
+[Install]
+WantedBy=timers.target
+UNIT
+
+touch /etc/app.env
+systemctl daemon-reload
+systemctl enable app
+/usr/local/bin/pull.sh
+systemctl enable --now pull.timer
